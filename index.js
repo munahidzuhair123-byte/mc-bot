@@ -2,17 +2,48 @@ const mc = require('minecraft-protocol');
 const express = require('express');
 const app = express();
 
+// Use Render's assigned PORT first (prevents 502 Bad Gateway on Render), fallback to 3000
+const PORT = process.env.PORT || 3000;
+
 app.get('/', (req, res) => res.send('GuardBot247 is online and registered!'));
-app.listen(3000, () => console.log('Keep-alive web server running on port 3000'));
+app.listen(PORT, () => console.log(`Keep-alive web server running on port ${PORT}`));
+
+// Prevent any unhandled error from crashing Render & causing 502 errors
+process.on('uncaughtException', (err) => {
+  console.log('Uncaught error prevented crash:', err.message);
+});
+
+process.on('unhandledRejection', (err) => {
+  console.log('Unhandled rejection prevented crash:', err);
+});
+
+let isReconnecting = false;
+
+function scheduleReconnect() {
+  if (isReconnecting) return;
+  isReconnecting = true;
+  console.log('Connection closed. Retrying in 15 seconds...');
+  setTimeout(() => {
+    isReconnecting = false;
+    startBot();
+  }, 15000);
+}
 
 function startBot() {
-  const client = mc.createClient({
-    host: 'blockyharbor726.mcsh.gg',
-    port: 25565,
-    username: 'mushahidafkpc',
-    version: '26.1',
-    auth: 'offline'
-  });
+  let client;
+  try {
+    client = mc.createClient({
+      host: 'blockyharbor726.mcsh.gg',
+      port: 25565,
+      username: 'mushahidafkpc',
+      version: '26.1',
+      auth: 'offline'
+    });
+  } catch (err) {
+    console.log('Client start error:', err.message);
+    scheduleReconnect();
+    return;
+  }
 
   let swingTimer;
   let loggedInSent = false;
@@ -42,8 +73,12 @@ function startBot() {
   }
 
   client.on('player_position', (packet) => {
-    if (packet.teleportId !== undefined) {
-      client.write('teleport_confirm', { teleportId: packet.teleportId });
+    try {
+      if (packet.teleportId !== undefined) {
+        client.write('teleport_confirm', { teleportId: packet.teleportId });
+      }
+    } catch (err) {
+      console.log('Teleport confirm error:', err.message);
     }
     triggerLogin();
   });
@@ -52,8 +87,13 @@ function startBot() {
     console.log('Bot successfully joined blockyharbor726.mcsh.gg!');
     triggerLogin();
 
+    clearInterval(swingTimer);
     swingTimer = setInterval(() => {
-      client.write('arm_animation', { hand: 0 });
+      try {
+        client.write('arm_animation', { hand: 0 });
+      } catch (err) {
+        console.log('Swing write error:', err.message);
+      }
     }, 10000);
   });
 
@@ -67,8 +107,7 @@ function startBot() {
 
   client.on('end', () => {
     clearInterval(swingTimer);
-    console.log('Connection closed. Retrying in 15 seconds...');
-    setTimeout(startBot, 15000);
+    scheduleReconnect();
   });
 
   client.on('error', (err) => {
