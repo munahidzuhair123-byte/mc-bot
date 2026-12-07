@@ -48,27 +48,31 @@ function startBot() {
   let swingTimer;
   let loggedInSent = false;
 
+  function sendCommand(cmd) {
+    try {
+      if (typeof client.chat === 'function') {
+        client.chat('/' + cmd);
+      } else {
+        client.write('chat_command_signed', {
+          command: cmd,
+          timestamp: BigInt(Date.now()),
+          salt: 0n,
+          argumentSignatures: [],
+          messageCount: 0,
+          acknowledged: Buffer.alloc(3)
+        });
+      }
+    } catch (err) {
+      console.log('Command send error:', err.message);
+    }
+  }
+
   function triggerLogin() {
     if (loggedInSent) return;
     loggedInSent = true;
     setTimeout(() => {
-      try {
-        if (typeof client.chat === 'function') {
-          client.chat('/login 12345678');
-        } else {
-          client.write('chat_command_signed', {
-            command: 'login 12345678',
-            timestamp: BigInt(Date.now()),
-            salt: 0n,
-            argumentSignatures: [],
-            messageCount: 0,
-            acknowledged: Buffer.alloc(3)
-          });
-        }
-        console.log('Login command sent!');
-      } catch (err) {
-        console.log('Login send error:', err.message);
-      }
+      sendCommand('login 12345678');
+      console.log('Login command sent!');
     }, 3000);
   }
 
@@ -81,6 +85,38 @@ function startBot() {
       console.log('Teleport confirm error:', err.message);
     }
     triggerLogin();
+  });
+
+  client.on('player_combat_kill', (packet) => {
+    if (packet.playerId === client.entityId) {
+      console.log('Bot died! Respawning...');
+      setTimeout(() => {
+        try {
+          client.write('client_command', { action: 0 });
+        } catch (err) {
+          console.log('Respawn write error:', err.message);
+        }
+      }, 1500);
+    }
+  });
+
+  client.on('update_health', (packet) => {
+    if (packet.health <= 0) {
+      setTimeout(() => {
+        try {
+          client.write('client_command', { action: 0 });
+        } catch (err) {
+          console.log('Respawn write error:', err.message);
+        }
+      }, 1500);
+    }
+  });
+
+  client.on('respawn', () => {
+    console.log('Bot respawned! Warping back to pvp...');
+    setTimeout(() => {
+      sendCommand('warp pvp');
+    }, 2000);
   });
 
   client.on('login', () => {
