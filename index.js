@@ -5,7 +5,7 @@ const app = express();
 // Use Render's assigned PORT first (prevents 502 Bad Gateway on Render), fallback to 3000
 const PORT = process.env.PORT || 3000;
 
-app.get('/', (req, res) => res.send('GuardBot247 is online and registered!'));
+app.get('/', (req, res) => res.send('PvP_Practice_Bot is online and registered!'));
 app.listen(PORT, () => console.log(`Keep-alive web server running on port ${PORT}`));
 
 // Prevent any unhandled error from crashing Render & causing 502 errors
@@ -35,7 +35,7 @@ function startBot() {
     client = mc.createClient({
       host: 'blockyharbor726.mcsh.gg',
       port: 25565,
-      username: 'mushahidafkpc',
+      username: 'PvP_Practice_Bot',
       version: '26.1',
       auth: 'offline'
     });
